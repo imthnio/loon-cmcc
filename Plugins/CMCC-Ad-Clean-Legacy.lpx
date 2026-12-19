@@ -2,6 +2,7 @@
 #!desc = 去除开屏广告、首页弹窗与悬浮广告、推荐区块，精简底部导航与我的页，清除红点角标、推送、Toast 与搜索热词。适用于 Loon 3.5.1(982) 及更早版本的旧版插件语法
 #!author = TG@ZenMoFiShi (Loon port: imthnio)
 #!homepage = https://github.com/imthnio/loon-cmcc
+#!icon = https://raw.githubusercontent.com/imthnio/loon-cmcc/main/App-Icons/cmcc.png
 #!source = 6a8244be2089b1a149db05c8eb3607d76976a1100dff81730b38a2af6d1828a7, 3bd2cc2d074b73085de45edb9ef6273cb9f3bea677c952770ad2cc1df1026a40
 #!system = iOS,iPadOS,tvOS,macOS
 #!system_version = 15

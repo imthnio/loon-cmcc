@@ -50,6 +50,7 @@ DN/searchWord/getSearchWordInfo
 ## 仓库结构
 
 ```
+App-Icons/cmcc.png                 插件图标（256×256）
 Plugins/CMCC-Ad-Clean.lpx          新版语法插件（Loon 3.5.1(983)+）
 Plugins/CMCC-Ad-Clean-Legacy.lpx   旧版语法插件（Loon ≤ 3.5.1(982)）
 Scripts/cmcc-ad-clean.js           响应脚本（Loon 移植版，功能同上游）
