@@ -1,0 +1,22 @@
+#!name = 中国移动 App 净化
+#!desc = 去除开屏广告、首页弹窗与悬浮广告、推荐区块，精简底部导航与我的页，清除红点角标、推送、Toast 与搜索热词
+#!author = TG@ZenMoFiShi (Loon port: imthnio)
+#!homepage = https://github.com/imthnio/loon-cmcc
+#!source = d383e97c3ecbb6a3425c5760a494d3f0cc3ac629ef692fa28318334e5bbb210a, 7c471b9d5312e62e58c68ae0eb794d37cd80eeb945e3fe1c80c1a24f5f0782ed
+#!system = iOS,iPadOS,tvOS,macOS
+#!system_version = 15
+#!loon_version = 3.5.1(983)
+#!date = 2026-12-20
+#!tag = 去广告,中国移动,净化
+#!type = normal
+
+[Rewrite]
+request if ${url} ~= /^https:\/\/res\.app\.coc\.10086\.cn\/zmfs\/blank\.png/ then reject_img(200)
+request if ${url} ~= /^https:\/\/res\.app\.coc\.10086\.cn\/zmfs\/blank\.html/ then reject(200)
+request if ${url} ~= /^https?:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/init\/startInit/ then reject
+
+[Script]
+response if ${url} ~= /^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/(DN\/init\/getNavigation|DN\/bottomNavigationService\/getNavigationInfo|DN\/homePage\/getTopAreaList|DN\/multipleInterfaces\/aggregationData|DN\/myPageNew\/getMyPageNew|DN\/mypage\/getMyPageWaterFall|SHS\/codeTable\/getHomeCodeTableList|SHS\/codeTable\/getPointConfiqUration|DH\/toast\/august\/getToast|DH\/message_query\/index\/getLatestPushMsg|DH\/msg\/ph\/unReadTotal|DN\/searchWord\/getSearchWordInfo)(\?|$)/ then script("https://raw.githubusercontent.com/imthnio/loon-cmcc/main/Scripts/cmcc-ad-clean.js") with requires_body=true, timeout=10, enable=true, tag="中国移动 App 净化"
+
+[Mitm]
+hostname = client.app.coc.10086.cn, res.app.coc.10086.cn
