@@ -50,13 +50,22 @@ DN/searchWord/getSearchWordInfo
 ## 仓库结构
 
 ```
-App-Icons/cmcc.png                 插件图标（256×256）
+App-Icons/cmcc-official.png        中国移动官方 App 图标（256×256）
 Plugins/CMCC-Ad-Clean.lpx          新版语法插件（Loon 3.5.1(983)+）
 Plugins/CMCC-Ad-Clean-Legacy.lpx   旧版语法插件（Loon ≤ 3.5.1(982)）
 Scripts/cmcc-ad-clean.js           响应脚本（Loon 移植版，功能同上游）
 ```
 
 插件通过绝对 Raw URL 引用 `Scripts/cmcc-ad-clean.js`；修改脚本后 push 到 `main` 即自动生效（Loon 会重新拉取远程脚本缓存）。
+
+## 图标
+
+插件图标取自中国移动官方 App「中国移动（手机营业厅）」的 App Store 图标，仅用于标识对应 App：
+
+- App Store：[中国移动（手机营业厅）](https://apps.apple.com/cn/app/id583700738)
+- Bundle ID：`cn.10086.app`
+- 开发者：China Mobile Online Services Co., Ltd.
+- 图标版权归中国移动所有；本仓库只做了圆角透明处理与 `256×256` 缩放。
 
 ## 验证
 

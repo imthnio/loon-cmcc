@@ -2,7 +2,7 @@
 #!desc = 去除开屏广告、首页弹窗与悬浮广告、推荐区块，精简底部导航与我的页，清除红点角标、推送、Toast 与搜索热词
 #!author = TG@ZenMoFiShi (Loon port: imthnio)
 #!homepage = https://github.com/imthnio/loon-cmcc
-#!icon = https://raw.githubusercontent.com/imthnio/loon-cmcc/main/App-Icons/cmcc.png
+#!icon = https://raw.githubusercontent.com/imthnio/loon-cmcc/main/App-Icons/cmcc-official.png
 #!source = d383e97c3ecbb6a3425c5760a494d3f0cc3ac629ef692fa28318334e5bbb210a, 7c471b9d5312e62e58c68ae0eb794d37cd80eeb945e3fe1c80c1a24f5f0782ed
 #!system = iOS,iPadOS,tvOS,macOS
 #!system_version = 15
