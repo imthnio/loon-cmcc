@@ -1,4 +1,4 @@
-//2026/12/19
+//2026/12/19 (Loon fixes: 2026/12/22)
 // Loon port of ZenmoFeiShi/Qx cmcc-ad-clean.js
 // Upstream: https://github.com/ZenmoFeiShi/Qx/blob/main/cmcc-ad-clean.js
 // Upstream snippet: https://github.com/ZenmoFeiShi/Qx/blob/main/cmcc-ad-clean.snippet
@@ -12,18 +12,28 @@
 //   cmHeader(rh, 'x-pen') selects key pair 14 / 2, then re-encrypts the modified JSON
 //   r-token response header is recomputed as md5(String(request['x-nonce']) + '+' + newBody)
 // Requests without the x-pen selector, with an xd header, or with a non-000000 retCode pass through untouched.
+//
+// 2026-12-22 fixes for China Mobile 12.1.2:
+//   - Homepage popup: the new homepagePopup/getSortInfo order list and homePage/getPopupInfo payload
+//     are neutralised (encrypted x-pen responses and plaintext JSON fallback for these two routes).
+//     They are separate from aggregationData.popUpList, which the App still leaves empty.
+//   - Bottom navigation: never blank a tab in place. Core tabs (首页 / 通信 / 通话 / 我的) keep their
+//     original icons, titles and targets; only removable H5 shortcut tabs (iconType 2/4 with
+//     navigationType 1) and promo slots 6/7 are dropped so the remaining tabs share the bar evenly.
+//     Previously iconType 2/4 were left in navigationList as invisible blank placeholders, which is
+//     what produced the large empty gap between 首页 and 我.
 /*
 @Name：中国移动 App 净化
 @Author：TG@ZenMoFiShi
 @Version：1.0.0
 [rewrite_local]
-^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/(DN\/init\/getNavigation|DN\/bottomNavigationService\/getNavigationInfo|DN\/homePage\/getTopAreaList|DN\/multipleInterfaces\/aggregationData|DN\/myPageNew\/getMyPageNew|DN\/mypage\/getMyPageWaterFall|SHS\/codeTable\/getHomeCodeTableList|SHS\/codeTable\/getPointConfiqUration|DH\/toast\/august\/getToast|DH\/message_query\/index\/getLatestPushMsg|DH\/msg\/ph\/unReadTotal|DN\/searchWord\/getSearchWordInfo)(\?|$) url script-response-body https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/cmcc-ad-clean.js?v=1.0.0
+^https:\/\/(?:client|apm)\.app\.coc\.10086\.cn\/biz-orange\/(DN\/init\/getNavigation|DN\/bottomNavigationService\/getNavigationInfo|DN\/homePage\/getTopAreaList|DN\/homePage\/getPopupInfo|DN\/homepagePopup\/getSortInfo|DN\/multipleInterfaces\/aggregationData|DN\/myPageNew\/getMyPageNew|DN\/mypage\/getMyPageWaterFall|SHS\/codeTable\/getHomeCodeTableList|SHS\/codeTable\/getPointConfiqUration|DH\/toast\/august\/getToast|DH\/message_query\/index\/getLatestPushMsg|DH\/msg\/ph\/unReadTotal|DN\/searchWord\/getSearchWordInfo)(\?|$) url script-response-body https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/cmcc-ad-clean.js?v=1.0.0
 ^https:\/\/res\.app\.coc\.10086\.cn\/zmfs\/blank\.png url reject-img
 ^https:\/\/res\.app\.coc\.10086\.cn\/zmfs\/blank\.html url reject-200
 ^https?:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/init\/startInit url reject
 
 [MITM]
-hostname = client.app.coc.10086.cn, res.app.coc.10086.cn
+hostname = client.app.coc.10086.cn, apm.app.coc.10086.cn, res.app.coc.10086.cn
 */
 
 var CM_KEYS = { "14": ["52595630684356316c5632354b59564a", "566a465351315a74566b517852546c51"], "2": ["47533756656c6b4a6c35495431757751", "39373931303237333431373131383139"] };
@@ -222,33 +232,47 @@ function cmClearBubble(n) {
   n.bubble = "0"; n.bubbleShow = "0";
   n.bubbleText1 = ""; n.bubbleText2 = ""; n.bubbleText3 = ""; n.bubbleText4 = ""; n.bubbleText5 = "";
 }
+var CM_CORE_TABS = { "CT00033": 1, "CT00113": 1, "ZF10001": 1 };
+var CM_CORE_TAB_NAMES = { "首页": 1, "通信": 1, "通话": 1, "我的": 1 };
+function cmIsCoreTab(n) {
+  if (CM_CORE_TABS[String(n.navigationId)]) return true;
+  return !!CM_CORE_TAB_NAMES[String(n.navigationTitle || n.navigationName || "")];
+}
 function cmTabs(list) {
   if (!Array.isArray(list)) return false;
   var out = [], changed = false;
   for (var i = 0; i < list.length; i++) {
-    var n = list[i], ic = String(n && n.iconType);
+    var n = list[i];
+    if (!n || typeof n !== "object") { out.push(n); continue; }
+    var ic = String(n.iconType);
+    // Badges are decoration only: clear them on every tab that stays in the bar.
+    if (n.bubble !== "0" || n.bubbleShow !== "0") changed = true;
+    cmClearBubble(n);
+    // Never soft-hide a tab. A kept object keeps its real icon, title and target so it still renders.
+    if (cmIsCoreTab(n)) { out.push(n); continue; }
+    // Promo / AI slots were removed by the original port; they are not core navigation.
     if (ic === "6" || ic === "7") { changed = true; continue; }
-    if (ic === "3") {
-      if (n.lingxiFlag !== "0" || n.lingxiPicture || n.lingxiPictureGlobal || n.bubble !== "0") changed = true;
-      n.lingxiFlag = "0"; n.lingxiPicture = ""; n.lingxiPictureGlobal = "";
-      cmClearBubble(n);
-    } else if (ic === "2" || ic === "4") {
-      if (n.imgSelected !== CM_BLANK_IMG) changed = true;
-      n.navigationName = ""; n.navigationTitle = "";
-      n.imgSelected = CM_BLANK_IMG; n.imgUnSelected = CM_BLANK_IMG;
-      n.filePath = ""; n.mobileFileUrl = ""; n.uploadType = "";
-      n.navigationType = "1"; n.nativeFunc = ""; n.sdkType = "";
-      n.navigationUrl = CM_BLANK_URL; n.isSso = 0; n.ssoUrlAddr = ""; n.loginType = 0;
-      cmClearBubble(n);
-    } else {
-      if (n.bubble !== "0" || n.bubbleShow !== "0") changed = true;
-      cmClearBubble(n);
-    }
+    // iconType 2/4 are custom H5 shortcuts. Only the H5 kind is safe to drop from the list
+    // (navigationType "1"); native tabs stay visible and functional.
+    if ((ic === "2" || ic === "4") && String(n.navigationType) === "1") { changed = true; continue; }
+    // Everything else (including iconType 3 / lingxi artwork) stays visible as delivered.
     out.push(n);
   }
   list.length = 0;
   for (i = 0; i < out.length; i++) list.push(out[i]);
   return changed;
+}
+function cmWipePopup(b) {
+  if (Array.isArray(b)) {
+    if (!b.length) return false;
+    b.length = 0;
+    return true;
+  }
+  if (!b || typeof b !== "object") return false;
+  var keys = Object.keys(b);
+  if (!keys.length) return false;
+  for (var i = 0; i < keys.length; i++) delete b[keys[i]];
+  return true;
 }
 function cmNoCorner(o, depth) {
   if (!o || typeof o !== "object" || depth > 12) return;
@@ -291,6 +315,17 @@ var CM_RULES = {
     b.lastPage = true;
     b.lastAreaId = keep[keep.length - 1].areaId;
     return c;
+  },
+  // 12.1.2 homepage popups: getSortInfo returns which popup kinds may be shown, in order.
+  // Emptying popupSort removes the whole popup queue; the generic popup payload endpoint is wiped too.
+  "DN/homepagePopup/getSortInfo": function (b) {
+    if (!b || typeof b !== "object" || Array.isArray(b)) return false;
+    if (!Array.isArray(b.popupSort) || !b.popupSort.length) return false;
+    b.popupSort = [];
+    return true;
+  },
+  "DN/homePage/getPopupInfo": function (b) {
+    return cmWipePopup(b);
   },
   "DN/multipleInterfaces/aggregationData": function (b) {
     var c = false;
@@ -364,17 +399,42 @@ function cmHeader(h, name) {
   for (var k in h) if (k.toLowerCase() === name) return k;
   return null;
 }
+function cmOutHeaders(rh, qh, out) {
+  var headers = {};
+  for (var k in rh) headers[k] = rh[k];
+  var tk = cmHeader(rh, "r-token"), nk = cmHeader(qh, "x-nonce");
+  if (tk) {
+    if (!nk) return null;
+    headers[tk] = cmMd5(String(qh[nk]) + "+" + out);
+  }
+  var cl = cmHeader(rh, "content-length");
+  if (cl) headers[cl] = String(out.length);
+  return headers;
+}
 function cmMain() {
   var m = /\/biz-orange\/([^?#]+)/.exec($request.url);
-  var rule = m && CM_RULES[m[1]];
-  var empty = m && m[1] === "DN/mypage/getMyPageWaterFall";
+  var api = m && m[1];
+  var rule = api && CM_RULES[api];
+  var empty = api === "DN/mypage/getMyPageWaterFall";
   if (!rule && !empty) return null;
   var rh = $response.headers || {}, qh = $request.headers || {};
+  var body = $response.body;
+  if (typeof body !== "string" || !body.length) return null;
+  // The two 12.1.2 popup routes can also be served as plain JSON on apm.app.coc.10086.cn
+  // (no x-pen, no AES). Handle that form before the encrypted path.
+  if (rule && (api === "DN/homepagePopup/getSortInfo" || api === "DN/homePage/getPopupInfo") && /^\s*[\{\[]/.test(body)) {
+    var pobj = JSON.parse(body);
+    if (!pobj || typeof pobj !== "object") return null;
+    var wrapped = !Array.isArray(pobj) && Object.prototype.hasOwnProperty.call(pobj, "rspBody");
+    var target = wrapped ? pobj.rspBody : pobj;
+    if (!rule(target)) return null;
+    var pout = JSON.stringify(pobj);
+    var ph = cmOutHeaders(rh, qh, pout);
+    return ph ? { body: pout, headers: ph } : null;
+  }
   var penKey = cmHeader(rh, "x-pen");
   var pair = penKey && CM_KEYS[String(rh[penKey])];
   if (!pair || cmHeader(rh, "xd")) return null;
-  var body = $response.body;
-  if (typeof body !== "string" || !body.length) return null;
   var ct = cmB64Dec(body);
   if (!ct) return null;
   var key = cmHex(pair[0]), iv = cmHex(pair[1]);
@@ -387,15 +447,8 @@ function cmMain() {
     obj.rspBody = [];
   } else if (!rule(obj.rspBody)) return null;
   var out = cmB64Enc(CM_AES.encrypt(cmUtf8Enc(JSON.stringify(obj)), key, iv));
-  var headers = {};
-  for (var k in rh) headers[k] = rh[k];
-  var tk = cmHeader(rh, "r-token"), nk = cmHeader(qh, "x-nonce");
-  if (tk) {
-    if (!nk) return null;
-    headers[tk] = cmMd5(String(qh[nk]) + "+" + out);
-  }
-  var cl = cmHeader(rh, "content-length");
-  if (cl) headers[cl] = String(out.length);
+  var headers = cmOutHeaders(rh, qh, out);
+  if (!headers) return null;
   return { body: out, headers: headers };
 }
 var cmResult = null;

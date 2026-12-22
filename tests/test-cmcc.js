@@ -39,6 +39,7 @@ function dec(body, id) {
   const pair = CM_KEYS[String(id)];
   return JSON.parse(cmUtf8Dec(CM_AES.decrypt(cmB64Dec(body), cmHex(pair[0]), cmHex(pair[1]))));
 }
+function dec_plain(s) { return JSON.parse(s); }
 function call(apiPath, obj, id, reqHeaders) {
   const body = enc(obj, id);
   const r = run(
@@ -168,38 +169,85 @@ console.log('crypto: AES-128-CBC / MD5 / UTF-8 / Base64 match Node built-ins');
 
 // 9. Every endpoint rule rewrites as intended and is idempotent.
 const endpoints = Array.from(new Set(Object.keys(CM_RULES).concat(['DN/mypage/getMyPageWaterFall'])));
-assert(endpoints.length === 12, 'expected 12 scripted endpoints, got ' + endpoints.length);
+assert(endpoints.length === 14, 'expected 14 scripted endpoints, got ' + endpoints.length);
+
+// Bottom bar: kept tabs stay fully visible (real icon/title/target), only decoration is cleared.
+// This is the 12.1.2 gap fix: 首页 / 通信 / 我 were blanked or left as invisible placeholders.
+const homeTab = { navigationId: 'CT00033', navigationName: '首页', navigationTitle: '', iconType: '2', navigationType: '1', navigationUrl: 'https://client.app.coc.10086.cn/home', imgSelected: 'http://img/home.png', imgUnSelected: 'http://img/home2.png', bubble: '1', bubbleShow: '1', bubbleText1: '新' };
+const commTab = { navigationId: 'CT00113', navigationName: '通信', navigationTitle: '通信', iconType: '4', navigationType: '1', navigationUrl: 'https://client.app.coc.10086.cn/comm', imgSelected: 'http://img/comm.png', imgUnSelected: 'http://img/comm2.png', bubble: '3', bubbleShow: '1' };
+const lingxiTab = { navigationId: 'qw2305190519', navigationName: '灵犀', iconType: '3', navigationType: '3', lingxiFlag: '1', lingxiPicture: 'http://img/lingxi.png', lingxiPictureGlobal: 'http://img/lingxi-g.png', nativeFunc: '3944', bubble: '2' };
+const mineTab = { navigationId: 'ZF10001', navigationName: '我的', iconType: '1', navigationType: '3', navigationUrl: 'native://mine', imgSelected: 'http://img/mine.png', imgUnSelected: 'http://img/mine2.png', bubble: '1', bubbleShow: '1' };
+const plainTab = { navigationId: 'X900', navigationName: '服务', iconType: '5', navigationType: '1', navigationUrl: 'https://example.invalid/service', imgSelected: 'http://img/s.png', bubble: '1' };
+const h5AdTab = { navigationId: 'X901', navigationName: '弹窗', iconType: '2', navigationType: '1', navigationUrl: 'https://example.invalid/ad', imgSelected: 'http://img/a.png', bubble: '1' };
+const nativeCustomTab = { navigationId: 'X902', navigationName: '本地入口', iconType: '4', navigationType: '3', nativeFunc: '9001', imgSelected: 'http://img/n.png', bubble: '1' };
+const promo6 = { navigationId: 'X903', navigationName: '福利', iconType: '6' };
+const promo7 = { navigationId: 'X904', navigationName: '活动', iconType: '7' };
 
 expectRewrite('DN/init/getNavigation', {
-  bnavigationService: { navigationList: [
-    { iconType: '2', navigationName: '弹窗', imgSelected: 'http://img/a.png', bubble: '1', bubbleShow: '1' },
-    { iconType: '3', lingxiFlag: '1', lingxiPicture: 'p', bubble: '2' },
-    { iconType: '1', bubble: '1', bubbleShow: '1' },
-    { iconType: '6' },
-    { iconType: '7' }
-  ] },
+  bnavigationService: { navigationList: [homeTab, h5AdTab, lingxiTab, promo6, commTab, nativeCustomTab, promo7, plainTab, mineTab] },
   labelList: { topTabList: [{ id: 1 }, { id: 2 }] }
 }, (b) => {
   const list = b.bnavigationService.navigationList;
-  assert(list.length === 3, 'iconType 6/7 tabs should be removed');
-  assert(list[0].imgSelected === CM_BLANK_IMG && list[0].imgUnSelected === CM_BLANK_IMG, 'custom tab image not blanked');
-  assert(list[0].navigationName === '' && list[0].navigationUrl === CM_BLANK_URL && list[0].navigationType === '1', 'custom tab target not neutralised');
-  assert(list[0].bubble === '0' && list[0].bubbleShow === '0', 'custom tab bubble not cleared');
-  assert(list[1].lingxiFlag === '0' && list[1].lingxiPicture === '' && list[1].bubble === '0', 'lingxi tab not cleared');
-  assert(list[2].bubble === '0' && list[2].bubbleShow === '0', 'plain tab bubble not cleared');
+  assert(list.length === 6, 'only removable H5 / promo tabs should be dropped, got ' + list.length);
+  assert(list.map((t) => t.navigationId).join(',') === 'CT00033,qw2305190519,CT00113,X902,X900,ZF10001', 'unexpected surviving tab order');
+  for (const t of [homeTab, commTab, mineTab, plainTab]) {
+    const kept = list.find((x) => x.navigationId === t.navigationId);
+    assert(kept.imgSelected === t.imgSelected && kept.imgUnSelected === t.imgUnSelected, t.navigationName + ' icon was blanked');
+    assert(kept.navigationName === t.navigationName && kept.navigationUrl === t.navigationUrl, t.navigationName + ' title/target was neutralised');
+    assert(kept.bubble === '0' && kept.bubbleShow === '0' && kept.bubbleText1 === '', t.navigationName + ' badge was not cleared');
+  }
+  const comm = list.find((x) => x.navigationId === 'CT00113');
+  assert(comm.iconType === '4' && comm.navigationType === '1' && comm.navigationTitle === '通信', 'core 通信 tab must keep its original type and artwork');
+  const lx = list.find((x) => x.navigationId === 'qw2305190519');
+  assert(lx.lingxiPicture === 'http://img/lingxi.png' && lx.lingxiPictureGlobal === 'http://img/lingxi-g.png' && lx.lingxiFlag === '1', 'lingxi tab artwork must stay intact so the slot is not left empty');
+  assert(lx.bubble === '0' && lx.bubbleShow === '0', 'lingxi badge not cleared');
+  const custom = list.find((x) => x.navigationId === 'X902');
+  assert(custom.imgSelected === 'http://img/n.png' && custom.nativeFunc === '9001' && custom.navigationType === '3', 'native iconType 4 tab must stay visible and functional');
+  assert(!list.some((x) => x.navigationId === 'X901' || x.navigationId === 'X903' || x.navigationId === 'X904'), 'removable tabs still present');
   assert(b.labelList.topTabList.length === 1, 'topTabList should keep only first entry');
 });
 
 expectRewrite('DN/bottomNavigationService/getNavigationInfo', {
   configProvinceList: [
-    { navigationList: [{ iconType: '6' }, { iconType: '4', imgSelected: 'http://img/b.png' }] },
-    { navigationList: [{ iconType: '2', imgSelected: 'http://img/c.png' }] }
+    { navigationList: [promo6, h5AdTab, { navigationId: 'X910', iconType: '4', navigationType: '1', imgSelected: 'http://img/b.png' }, commTab] },
+    { navigationList: [{ navigationId: 'X911', iconType: '2', navigationType: '1', imgSelected: 'http://img/c.png' }] }
   ]
 }, (b) => {
-  assert(b.configProvinceList[0].navigationList.length === 1, 'province tab 6 not removed');
-  assert(b.configProvinceList[0].navigationList[0].imgSelected === CM_BLANK_IMG, 'province tab 4 not blanked');
-  assert(b.configProvinceList[1].navigationList[0].imgSelected === CM_BLANK_IMG, 'province tab 2 not blanked');
+  assert(b.configProvinceList[0].navigationList.length === 1, 'province promo/H5 tabs not removed');
+  const kept = b.configProvinceList[0].navigationList[0];
+  assert(kept.navigationId === 'CT00113' && kept.imgSelected === 'http://img/comm.png' && kept.bubble === '0', 'province core tab was not preserved visibly');
+  assert(b.configProvinceList[1].navigationList.length === 0, 'province placeholder tab was left behind');
 });
+
+// 12.1.2 homepage popup: getSortInfo queue and getPopupInfo payload (encrypted x-pen form).
+expectRewrite('DN/homepagePopup/getSortInfo', {
+  popupSort: [{ popupType: '1', sort: '1' }, { popupType: '3', sort: '2' }]
+}, (b) => {
+  assert(Array.isArray(b.popupSort) && b.popupSort.length === 0, 'popupSort not emptied');
+});
+expectRewrite('DN/homePage/getPopupInfo', {
+  popupInfo: { popupType: 'AI_BEAN', popupTitle: '【领AI豆福利】', popupText: '领200起AI豆，充值可抵2元>>', buttonText: '一键领取' }
+}, (b) => {
+  assert(b && typeof b === 'object' && Object.keys(b).length === 0, 'popup payload not wiped');
+});
+
+// Plaintext JSON fallback for the same two popup routes on apm.app.coc.10086.cn (no x-pen / AES).
+{
+  const rawSort = JSON.stringify({ retCode: '000000', rspBody: { popupSort: [{ popupType: '1', sort: '1' }] } });
+  let pr = run({ url: 'https://apm.app.coc.10086.cn/biz-orange/DN/homepagePopup/getSortInfo?t=1', headers: { 'x-nonce': 'pn-1' } },
+    { headers: { 'Content-Type': 'application/json', 'Content-Length': String(rawSort.length) }, body: rawSort });
+  assert(pr.done && typeof pr.done.body === 'string', 'plaintext popup sort not rewritten');
+  assert(dec_plain(pr.done.body).rspBody.popupSort.length === 0, 'plaintext popupSort not emptied');
+  assert(pr.done.headers['Content-Length'] === String(pr.done.body.length), 'plaintext popup sort content-length not updated');
+  let again = run({ url: 'https://apm.app.coc.10086.cn/biz-orange/DN/homepagePopup/getSortInfo?t=1', headers: {} }, { headers: { 'Content-Type': 'application/json' }, body: pr.done.body });
+  assert(JSON.stringify(again.done) === '{}', 'plaintext popup sort not idempotent');
+
+  const rawInfo = JSON.stringify({ retCode: '000000', rspBody: { popupInfo: { popupTitle: '【领AI豆福利】' } } });
+  pr = run({ url: 'https://apm.app.coc.10086.cn/biz-orange/DN/homePage/getPopupInfo?t=1', headers: {} }, { headers: { 'Content-Type': 'application/json' }, body: rawInfo });
+  assert(pr.done && typeof pr.done.body === 'string' && Object.keys(dec_plain(pr.done.body).rspBody).length === 0, 'plaintext popup info not wiped');
+  again = run({ url: 'https://apm.app.coc.10086.cn/biz-orange/DN/homePage/getPopupInfo?t=1', headers: {} }, { headers: { 'Content-Type': 'application/json' }, body: pr.done.body });
+  assert(JSON.stringify(again.done) === '{}', 'plaintext popup info not idempotent');
+}
 
 // No safe module present: leave payload untouched to avoid a blank home page.
 out = call('DN/homePage/getTopAreaList', { retCode: '000000', rspBody: { lastPage: false, areaList: [{ areaId: 'A1', moduleList: [{ moduleId: 'AD01' }] }] } }, 14);
@@ -319,7 +367,7 @@ const plugins = [
   { file: 'CMCC-Ad-Clean.lpx', path: pluginPath, legacy: false, text: plugin },
   { file: 'CMCC-Ad-Clean-Legacy.lpx', path: legacyPluginPath, legacy: true, text: fs.readFileSync(legacyPluginPath, 'utf8') }
 ];
-const mitmHosts = ['client.app.coc.10086.cn', 'res.app.coc.10086.cn'];
+const mitmHosts = ['client.app.coc.10086.cn', 'apm.app.coc.10086.cn', 'res.app.coc.10086.cn'];
 
 for (const p of plugins) {
   const meta = parseMeta(p.text);
@@ -373,16 +421,20 @@ for (const p of plugins) {
   const hosts = mitm[1].split(',').map((s) => s.trim());
   for (const h of mitmHosts) assert(hosts.includes(h), p.file + ': missing MITM host ' + h);
 
-  // Response regex must match all 12 endpoints (with and without query) and nothing else.
+  // Response regex must match all 14 endpoints on both API hosts (with and without query) and nothing else.
   const respLine = p.legacy
     ? p.text.split(/\r?\n/).find((l) => l.startsWith('http-response'))
     : p.text.split(/\r?\n/).find((l) => l.startsWith('response if'));
   const respRe = new RegExp(p.legacy ? /^http-response (\S+)/.exec(respLine)[1] : /~= \/(.+?)\/ then/.exec(respLine)[1]);
   for (const ep of endpoints) {
-    assert(respRe.test(BASE_URL + ep), p.file + ': response regex misses ' + ep);
-    assert(respRe.test(BASE_URL + ep + '?t=1'), p.file + ': response regex misses ' + ep + ' with query');
-    assert(!respRe.test(BASE_URL + ep + 'X'), p.file + ': response regex over-matches suffix of ' + ep);
-    assert(!respRe.test('https://evil.example/biz-orange/' + ep), p.file + ': response regex matches foreign host for ' + ep);
+    for (const host of ['client.app.coc.10086.cn', 'apm.app.coc.10086.cn']) {
+      const base = 'https://' + host + '/biz-orange/';
+      assert(respRe.test(base + ep), p.file + ': response regex misses ' + host + '/' + ep);
+      assert(respRe.test(base + ep + '?t=1'), p.file + ': response regex misses ' + host + '/' + ep + ' with query');
+      assert(!respRe.test(base + ep + 'X'), p.file + ': response regex over-matches suffix of ' + host + '/' + ep);
+      assert(!respRe.test('https://evil.example/biz-orange/' + ep), p.file + ': response regex matches foreign host for ' + ep);
+    }
+    assert(!respRe.test('https://client.app.coc.10086.cn.evil.example/biz-orange/' + ep), p.file + ': response regex host not anchored for ' + ep);
   }
 
   // Request rewrites: exact targets and actions.
@@ -429,5 +481,5 @@ for (const url of readmeLpx) {
   assert(declared.includes(sha256(url)), 'README URL fails #!source check: ' + url);
 }
 
-console.log('rules: 12 endpoints verified; plugins: 2 manifests verified; readme: 4 install URLs verified');
+console.log('rules: 14 endpoints verified; plugins: 2 manifests verified; readme: 4 install URLs verified');
 console.log('ALL TESTS PASSED');
